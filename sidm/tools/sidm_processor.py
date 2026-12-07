@@ -244,7 +244,9 @@ class SidmProcessor(processor.ProcessorABC):
                     # apply selections on matched_muons within the DSA muons and matched_dsa_muons within the PF muons
                     # remove None entries from matched PF or DSA muons before applying cuts
                     sel_objs["dsaMuons"]["good_matched_muons"] = nested_selection.apply_obj_cuts(sel_objs, ak.drop_none(sel_objs["dsaMuons"].matched_muons), "muons")
-                    sel_objs["muons"]["good_matched_dsa_muons"] = nested_selection.apply_obj_cuts(sel_objs, ak.drop_none(sel_objs["muons"].matched_dsa_muons), "dsaMuons")
+                    # Run 3 EXO tables can lack the PF-to-DSA match.
+                    if "dsaMatch1" in sel_objs["muons"].fields:
+                        sel_objs["muons"]["good_matched_dsa_muons"] = nested_selection.apply_obj_cuts(sel_objs, ak.drop_none(sel_objs["muons"].matched_dsa_muons), "dsaMuons")
                     # Same list on the uncut DSA copy. dsaMuons loses the cross-cleaned muons a few
                     # lines below, so this is the only place a histogram can still ask which PF muon
                     # a discarded DSA track was matched against (sidm.definitions.hists.matched_dsa_seg).
@@ -484,6 +486,8 @@ class SidmProcessor(processor.ProcessorABC):
         # these additional fields will be removed after clustering anyway
         forms = {f: objs[collection][f] if f in objs[collection].fields else -1*shape for f in fields}
         forms["part_type"] = objs[collection]["type"] if type_id is None else type_id*shape
+        if collection == "photons" and mass is None and "mass" not in objs[collection].fields:
+            mass = 0.0
         forms["mass"] = objs[collection]["mass"] if mass is None else mass*shape
         if type_id == 8:
             forms["trkNumPixelHits"] = 0*shape
