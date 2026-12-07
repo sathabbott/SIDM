@@ -15,6 +15,7 @@ if str(repo_parent) not in sys.path:
 
 from sidm.tools import sidm_processor
 from sidm.tools import llpnanoaodschema
+from sidm.tools import utilities
 
 
 def read_filelist(path):
@@ -31,6 +32,7 @@ def main():
     parser.add_argument("--sample", required=True)
     parser.add_argument("--filelist", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--location-cfg", help="Use the sample metadata from this llpNanoAOD_v2 location YAML.")
     parser.add_argument("--treename", default="Events")
     parser.add_argument("--chunksize", type=int, default=50_000)
     parser.add_argument("--workers", type=int, default=1)
@@ -42,22 +44,19 @@ def main():
     args = parser.parse_args()
 
     files = read_filelist(args.filelist)
-    # SidmProcessor.process reads events.metadata["is_data"] / ["skim_factor"] /
-    # ["year"] without .get() defaults, so a bare {sample: files} fileset crashes
-    # with KeyError. Supply MC-sample defaults; data submissions should override.
-    fileset = {
-        args.sample: {
-            "files": files,
-            "metadata": {
-                "is_data": False,
-                "skim_factor": 1.0,
-                "year": "2018",
-            },
-        }
-    }
+    # Older submit files use the 2018 MC defaults. When a location YAML is
+    # supplied, read the same metadata as the notebook, keeping only this job's files.
+    metadata = {"is_data": False, "skim_factor": 1.0, "year": "2018"}
+    if args.location_cfg:
+        sample_info = utilities.make_fileset(
+            [args.sample], "llpNanoAOD_v2", location_cfg=args.location_cfg, max_files=0
+        )
+        metadata = sample_info[args.sample]["metadata"]
+    fileset = {args.sample: {"files": files, "metadata": metadata}}
 
     print("Repo parent:", repo_parent)
     print("Sample:", args.sample)
+    print("Sample metadata:", metadata)
     print("Number of files:", len(files))
     print("Files:")
     for f in files:

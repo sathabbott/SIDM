@@ -11,6 +11,10 @@ EOS_OUTDIR=$4
 # that don't pass them keep working.
 CHANNELS=${5:-base}
 HIST_COLLECTIONS=${6:-muon_base}
+# A seventh argument selects the same sample metadata as the notebook.
+LOCATION_CFG=${7:-}
+# Optional eighth argument: target number of events per Coffea work item.
+CHUNKSIZE=${8:-50000}
 
 echo "Host:"
 hostname
@@ -94,7 +98,8 @@ python condor/run_sidm_chunk.py \
     --sample "${SAMPLE}" \
     --filelist "${FILELIST_BASENAME}" \
     --output "${OUTFILE}" \
-    --chunksize 50000 \
+    --location-cfg "${LOCATION_CFG}" \
+    --chunksize "${CHUNKSIZE}" \
     --workers 1 \
     --channels "${CHANNELS}" \
     --hist-collections "${HIST_COLLECTIONS}" \
