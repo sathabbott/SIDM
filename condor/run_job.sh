@@ -33,6 +33,8 @@ SELECTIONS_CFG=${10:-configs/selections.yaml}
 # the job. The analysis is blinded: condor/campaign.py passes "allow-data" only for a
 # config with allow_data: true.
 ALLOW_DATA=${11:-no}
+# Optional positional arg 12: per-year electron ID or explicit Fall17V2 WPL.
+ELECTRON_ID=${12:-default}
 case "${ALLOW_DATA}" in
     allow-data) DATA_FLAGS=(--allow-data) ;;
     no)         DATA_FLAGS=() ;;
@@ -135,6 +137,7 @@ python condor/run_sidm_chunk.py \
     --corrections "${CORRECTIONS}" \
     --monitor-corrections "${MONITOR_CORRECTIONS}" \
     --selections-cfg "${SELECTIONS_CFG}" \
+    --electron-id "${ELECTRON_ID}" \
     ${HIST_FLAGS[@]+"${HIST_FLAGS[@]}"} \
     ${DATA_FLAGS[@]+"${DATA_FLAGS[@]}"}
 

@@ -349,6 +349,7 @@ queue sample, chunk, filelist from job_args.txt
 | 9 | monitored corrections | empty | corrections evaluated but not applied, e.g. `electron_id`; `none` is the same as empty |
 | 10 | selections file | `configs/selections.yaml` | the file the channels are defined in, relative to `sidm/`; a study frozen to the definitions it ran with passes its own, e.g. `configs/selections_mulj_decay_angle_as_run.yaml` |
 | 11 | data guard | `no` | `allow-data` passes `--allow-data` to `run_sidm_chunk.py`, so the job may process collision data; any other value than `allow-data` or `no` stops the job |
+| 12 | electron ID | `default` | use the per-year ID or choose `fall17v2_wpl` for the MiniAOD cross-check |
 
 With the defaults the job applies the default corrections, which reach the cutflows only (the histograms stay unweighted); `none` as the 7th argument runs it as before the corrections existed. See [`sidm/studies/corrections/README.md`](../sidm/studies/corrections/README.md) for the corrections and the weight categories.
 
@@ -963,6 +964,9 @@ What it takes care of, from the lessons of the corrections campaign:
 - **A study's own selections.** `selections_cfg` (relative to `sidm/`, `configs/selections.yaml`
   by default) is the file the jobs read their channels from, for a study frozen to the
   definitions it ran with.
+- **2024 electron ID.** Standard selections use the tuned Winter22 score for both
+  input formats. Set `electron_id: fall17v2_wpl` for a MiniAOD-made sample with the
+  Fall17V2 WPL decision stored. Use a separate campaign name for that comparison.
 - **Collision data.** The analysis is blinded, so `jobs` and `submit` refuse a campaign whose
   job lists hold collision data (a `data*.yaml` location config, or samples marked
   `is_data`) unless the config sets `allow_data: true`, which passes `--allow-data` to the

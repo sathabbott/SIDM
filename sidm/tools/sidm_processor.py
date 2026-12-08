@@ -102,7 +102,11 @@ class SidmProcessor(processor.ProcessorABC):
         corrections=True,
         syst_hists=False,
         monitor_corrections=None,
+        electron_id="default",
     ):
+        if electron_id not in ("default", "fall17v2_wpl"):
+            raise ValueError(f"electron_id must be 'default' or 'fall17v2_wpl', got {electron_id!r}")
+        self.electron_id = electron_id
         self.channel_names = channel_names
         self.hist_collection_names = hist_collection_names
         self.lj_reco_choices = lj_reco_choices
@@ -226,6 +230,7 @@ class SidmProcessor(processor.ProcessorABC):
 
         # define pre-lj object, lj, post-lj obj, and event cuts per channel
         ch_cuts = self.build_cuts()
+        self.resolve_electron_id(ch_cuts, year, objs.get("electrons"))
 
         # define event weights. evt_weights stays the plain genWeight: it sets
         # the lumi*xs normalization, which must not include the corrections.
@@ -808,6 +813,26 @@ class SidmProcessor(processor.ProcessorABC):
                 ch_cuts[channel]["evt"] = utilities.flatten(cuts["evt_cuts"])
 
         return ch_cuts
+
+    def resolve_electron_id(self, ch_cuts, year, electrons):
+        """Resolve the per-year ID and check required fields before applying object cuts."""
+        id_cut = "MVANonIsoWPL"
+        required_fields = {"Winter22NoIsoTuned": ("mvaNoIso", "eta", "deltaEtaSC")}
+        if year == "2024" or self.electron_id == "fall17v2_wpl":
+            required_fields["MVANonIsoWPL"] = ("mvaFall17V2noIso_WPL",)
+        if year == "2024" and self.electron_id == "default":
+            id_cut = "Winter22NoIsoTuned"
+
+        fields = getattr(electrons, "fields", ())
+        for cuts in ch_cuts.values():
+            electron_cuts = cuts["obj"].get("electrons", [])
+            for index, cut in enumerate(electron_cuts):
+                if cut == "MVANonIso":
+                    electron_cuts[index] = cut = id_cut
+                missing = [f"Electron_{field}" for field in required_fields.get(cut, ())
+                           if field not in fields]
+                if missing:
+                    raise ValueError(f"{year} electron ID {cut} requires {', '.join(missing)}")
 
     def build_histograms(self):
         """Create dictionary of Histogram objects"""

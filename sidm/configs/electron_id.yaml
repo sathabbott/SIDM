@@ -1,0 +1,7 @@
+# Fit to Fall17V2 WPL efficiency for gen-matched 2024 2mu2e signal
+# (0.2, 2 and 19 mm; electron pT > 10 GeV and analysis eta and eta-phi cuts).
+# Compare Electron_mvaNoIso > cut. Bin by abs(Electron_eta + Electron_deltaEtaSC)
+# in [0, 0.8), [0.8, 1.479), [1.479, infinity), in that order.
+winter22_tuned:
+  category_edges_abs_etaSC: [0.8, 1.479]
+  cuts: [-0.9932934641838074, -0.8825244009494781, -0.9643551409244537]

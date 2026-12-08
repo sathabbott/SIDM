@@ -125,12 +125,12 @@ def test_submit():
     check("every macro of the submit file is given", used == set(macros))
     arguments = re.search(r"^arguments = (.*)$", sub, re.M).group(1)
     expanded = re.sub(r"\$\((\w+)\)", lambda m: macros.get(m.group(1), m.group(0)), arguments)
-    # the nine arguments of the old submit_corrections.sub, then the selections file and the data guard
+    # The original nine arguments, then the selections file, data guard, and electron ID.
     old = ("$(sample) $(chunk) $(filelist) root://cmseos.fnal.gov//store/user/$ENV(USER)/sidm_condor/"
            "CorrectionsChunks_v1 base,2mu2e,4mu,2mu2e_sr,4mu_sr,Z_to_mumu_control_region "
            "corrections_study pileup,l1_prefiring,muon_id,electron_reco syst photon_pixel_veto")
     check("arguments as in submit_corrections.sub", expanded == old.replace("$ENV(USER)", os.environ["USER"])
-          + " configs/selections.yaml no")
+          + " configs/selections.yaml no default")
     template = campaign.load_campaign("template").submit_macros(job_list)
     check("argument 9 is none, not empty", template["MONITOR"] == "none")
     check("data guard kept", template["ALLOW_DATA"] == "no")
@@ -162,6 +162,13 @@ def test_values():
     cfg = copy.deepcopy(good)
     cfg["selections_cfg"] = "configs/selections.yaml"
     check("selections file given explicitly", campaign.Campaign(cfg).selections_cfg == "configs/selections.yaml")
+    job_list = campaign.Campaign(cfg).job_lists()[0]
+    check("default electron ID", campaign.Campaign(cfg).submit_macros(job_list)["ELECTRON_ID"] == "default")
+    cfg["electron_id"] = "fall17v2_wpl"
+    camp = campaign.Campaign(cfg)
+    check("explicit WPL forwarded", "ELECTRON_ID=fall17v2_wpl" in camp.submit_command(job_list))
+    cfg["electron_id"] = "unknown"
+    check("unknown electron ID refused", raises(cfg))
 
 
 def test_data_campaigns():

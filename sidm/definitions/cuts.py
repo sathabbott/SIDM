@@ -4,8 +4,28 @@
 import awkward as ak
 import numpy as np
 # local
+from sidm import BASE_DIR
 from sidm.definitions.objects import derived_objs
-from sidm.tools.utilities import dR, lxy, rho, check_bits, returnBitMapTArrayPhoton, dR_outer, cosAlpha, nearest_lj_index
+from sidm.tools.utilities import dR, lxy, rho, check_bits, returnBitMapTArrayPhoton, dR_outer, cosAlpha, nearest_lj_index, load_yaml
+
+_WINTER22_TUNED = load_yaml(f"{BASE_DIR}/configs/electron_id.yaml")["winter22_tuned"]
+_WINTER22_ETA_EDGES = tuple(_WINTER22_TUNED["category_edges_abs_etaSC"])
+_WINTER22_SCORE_CUTS = tuple(_WINTER22_TUNED["cuts"])
+
+
+def winter22_tuned_electron_id(objs):
+    """Apply the fitted Winter22 score cut in each supercluster |eta| bin."""
+    electrons = objs["electrons"]
+    # Match the fit: promote both stored eta components before adding them.
+    eta_sc = abs(ak.values_astype(electrons.eta, np.float64)
+                 + ak.values_astype(electrons.deltaEtaSC, np.float64))
+    score = ak.values_astype(electrons.mvaNoIso, np.float64)
+    inner_edge, outer_edge = _WINTER22_ETA_EDGES
+    inner_cut, middle_cut, outer_cut = _WINTER22_SCORE_CUTS
+    cut = ak.where(eta_sc < inner_edge, inner_cut,
+                   ak.where(eta_sc < outer_edge, middle_cut, outer_cut))
+    return ak.fill_none(np.isfinite(eta_sc) & np.isfinite(score) & (score > cut), False)
+
 
 obj_cut_defs = {
     "pvs": {
@@ -197,6 +217,7 @@ obj_cut_defs = {
         "endcap_hoe": lambda objs: objs["electrons"].hoe <  0.0441 + 2.54/((1 + objs["electrons"].scEtOverPt) * objs["electrons"].pt) + 0.183*objs["rho_PFIso"]/((1 + objs["electrons"].scEtOverPt) * objs["electrons"].pt),
         "endcap_eInvMinusPInv": lambda objs: objs["electrons"].eInvMinusPInv < 0.111,
         'MVANonIsoWPL': lambda objs: objs['electrons'].mvaFall17V2noIso_WPL,
+        'Winter22NoIsoTuned': winter22_tuned_electron_id,
         "missing_hits == 0" : lambda objs: objs["electrons"].lostHits == 0,
         "missing_hits == 1" : lambda objs: objs["electrons"].lostHits == 1,
        "missing_hits >= 1" : lambda objs: objs["electrons"].lostHits >= 1,

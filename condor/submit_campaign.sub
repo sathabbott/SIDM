@@ -12,7 +12,7 @@ universe = vanilla
 
 executable = run_job.sh
 
-arguments = $(sample) $(chunk) $(filelist) $(CHUNK_URL) $(CHANNELS) $(HIST_COLLECTIONS) $(CORRECTIONS) $(HIST_MODE) $(MONITOR) $(SELECTIONS_CFG) $(ALLOW_DATA)
+arguments = $(sample) $(chunk) $(filelist) $(CHUNK_URL) $(CHANNELS) $(HIST_COLLECTIONS) $(CORRECTIONS) $(HIST_MODE) $(MONITOR) $(SELECTIONS_CFG) $(ALLOW_DATA) $(ELECTRON_ID)
 
 should_transfer_files = YES
 when_to_transfer_output = ON_EXIT

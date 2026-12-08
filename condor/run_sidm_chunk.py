@@ -117,6 +117,9 @@ def main():
         help="selections file the channels are read from, relative to sidm/ "
              "(SidmProcessor's selections_cfg)")
     parser.add_argument(
+        "--electron-id", choices=("default", "fall17v2_wpl"), default="default",
+        help="use the per-year electron ID or explicitly request Fall17V2 WPL")
+    parser.add_argument(
         "--allow-data", action="store_true",
         help="process collision data. Off by default because the analysis is blinded: "
              "a chunk whose files are data stops before anything is read.")
@@ -144,6 +147,7 @@ def main():
     print("Sample:", args.sample)
     print("Number of files:", len(files))
     print("Selections:", args.selections_cfg)
+    print("Electron ID:", args.electron_id)
     print("Files:")
     for f in files:
         print("  ", f)
@@ -174,6 +178,7 @@ def main():
         syst_hists=args.syst_hists,
         monitor_corrections=monitored or None,
         selections_cfg=args.selections_cfg,
+        electron_id=args.electron_id,
     )
 
     try:

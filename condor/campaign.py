@@ -82,6 +82,7 @@ DEFAULTS = {
     "hist_mode": "unweighted",
     "monitor_corrections": [],
     "selections_cfg": "configs/selections.yaml",   # relative to sidm/
+    "electron_id": "default",
     "allow_data": False,
     "logs_dir": None,          # logs_<name>
     "filelists_dir": None,     # filelists_<name>
@@ -159,6 +160,10 @@ class Campaign:
         undefined = [ch for ch in self.channels if ch not in defined]
         if undefined:
             raise ValueError(f"{path}: channels {undefined} are not in {self.selections_cfg}")
+        self.electron_id = c["electron_id"]
+        if self.electron_id not in ("default", "fall17v2_wpl"):
+            raise ValueError(f"{path}: electron_id must be 'default' or 'fall17v2_wpl', "
+                             f"got {self.electron_id!r}")
         if not isinstance(c["allow_data"], bool):
             raise ValueError(f"{path}: allow_data must be true or false")
         self.allow_data = c["allow_data"]
@@ -219,6 +224,7 @@ class Campaign:
             "MONITOR": ",".join(self.monitor) or "none",
             "SELECTIONS_CFG": self.selections_cfg,
             "ALLOW_DATA": "allow-data" if self.allow_data else "no",
+            "ELECTRON_ID": self.electron_id,
             "LOGS": os.path.relpath(self.logs_dir, CONDOR),
             "MEMORY": memory or self.request_memory,
             "MAX_RETRIES": str(self.max_retries),

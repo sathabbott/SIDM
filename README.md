@@ -350,6 +350,22 @@ Use separate batch jobs for EXONanoAOD and MiniAOD-made ntuples. Keep their
 directories distinct when adding new files. The 2024 v2 catalog and census
 exclusions come from [the pinned signal production](https://github.com/murtaza-safdari/SIDM/blob/27598a2d0980a2312b0f70319fe54a23df2e95a3/sidm/configs/ntuples/signal_run3_v2_2024.yaml).
 
+### Electron ID for 2024
+
+The standard selections use the tuned Winter22 nonisolated electron ID for
+both 2024 formats. The score cut is strict and depends on the absolute
+supercluster pseudorapidity, `abs(Electron_eta + Electron_deltaEtaSC)`.
+The thresholds are in [electron_id.yaml](sidm/configs/electron_id.yaml).
+The standard Run 2 selections use Fall17V2 WPL.
+
+For the WPL cross-check on MiniAOD-made ntuples, pass
+`SidmProcessor(..., electron_id="fall17v2_wpl")` or set
+`electron_id: fall17v2_wpl` in the Condor campaign YAML. This choice requires
+the stored `Electron_mvaFall17V2noIso_WPL` decision. In a custom selections
+file, `MVANonIso` selects the per-year ID and `MVANonIsoWPL` explicitly uses
+the stored Fall17V2 decision. Selections that omit the ID cut still omit it.
+The tuned working point has no validated 2024 electron ID scale factor.
+
 ### How to define a new histogram and add it to a collection
 1. Add an entry to the `hist_defs` dictionary inside [hists.py](https://github.com/btcardwell/SIDM/blob/440069c11e78814da88c86e67fe635d4b655ef6d/analysis/definitions/hists.py). One can potentially do this by mimicking the structure of the existing histograms, but here are some details for those who are interested:
     - Each histogram in `hist_defs` requires a name and Histogram object, which is created using the [Histogram constructor](https://github.com/btcardwell/SIDM/blob/440069c11e78814da88c86e67fe635d4b655ef6d/analysis/tools/histogram.py#L14-L18).
