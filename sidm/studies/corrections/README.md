@@ -48,6 +48,27 @@ otherwise. The data/MC checks that normally go with these corrections are listed
   the `DYJetsToMuMu_M50` skim has a generator weight of 1.45e14, which sets that
   sample's normalisation ([found along the way](#found-along-the-way)).
 
+## 2024 signal inputs
+
+For 2024, select correction names explicitly in the processor or campaign.
+The 2018 default includes prefiring and a 2018 DSA-muon measurement. The
+[Summer24 menu](../../configs/corrections.yaml) provides these inputs for checks.
+
+| Name | Input and scope |
+|---|---|
+| `pileup` | `Pileup_nTrueInt` for the combined C–I certified profile. Use this only for that exposure. |
+| `muon_id` | Prompt tracker-muon Loose ID, using J/ψ from 3 to below 20 GeV and Z from 20 GeV. |
+| `electron_reco` | Prompt reconstruction in three ranges bounded by 10, 20 and 75 GeV, using supercluster η. |
+| `photon_pixel_veto` | Loose photon pixel-veto scale factor using `Photon_superclusterEta` and `Photon_r9`. |
+
+The object measurements need validation for displaced, collimated signal.
+Tuned Winter22 is the 2024 working electron ID. The electron ID scale factor
+and the group’s final working point still need validation. The AK4 PUPPI
+jet energy and resolution payloads are available
+through the existing jet helpers for explicit studies. The Summer24 V5 jet
+energy calibration differs from the Winter24 calibration stored in the
+matched samples.
+
 ## Using it
 
 ```python

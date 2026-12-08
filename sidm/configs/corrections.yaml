@@ -32,7 +32,8 @@
 
 json_root: /cvmfs/cms-griddata.cern.ch/cat/metadata
 
-# What SidmProcessor applies by default (corrections=True)
+# The 2018 default for SidmProcessor(corrections=True).
+# For 2024, pass an explicit list of corrections.
 default:
   - pileup
   - l1_prefiring
@@ -218,3 +219,77 @@ default:
       Fixed-working-point SFs for the ttbar control regions. An event weight
       also needs the MC tagging efficiency per flavour (method 1a), which has
       not been measured for our samples yet.
+
+'2024':
+  campaign: Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15
+
+  pileup:
+    kind: event
+    file: LUM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-04-15/puWeights_CDEFGHI.json.gz
+    correction: Collisions24_CDEFGHI_goldenJSON
+    inputs: [Pileup_nTrueInt]
+    variations: {nominal: nominal, up: up, down: down}
+    validity: standard
+    note: Reweights simulated true interactions to the combined 2024 C–I golden JSON profile.
+
+  muon_id:
+    kind: object
+    collection: pfMuons
+    cut_object: muons
+    working_points:
+      looseID:
+        - {file: MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-06-18/muon_JPsi.json.gz, correction: NUM_LooseID_DEN_TrackerMuons, pt: [3.0, 20.0]}
+        - {file: MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-06-18/muon_Z.json.gz, correction: NUM_LooseID_DEN_TrackerMuons, pt: [20.0, .inf]}
+    variations: {nominal: nominal, up: systup, down: systdown}
+    max_abs_eta: 2.4
+    validity: approximate
+    note: >-
+      Loose ID relative to prompt tracker muons. The J/psi payload uses absolute
+      eta internally and the Z payload uses signed eta. Transfer to displaced
+      or collimated muons remains unvalidated.
+
+  electron_reco:
+    kind: object
+    collection: electrons
+    cut_object: electrons
+    working_points:
+      always:
+        - {file: EGM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-12-07/electron.json.gz, correction: Electron-ID-SF, year: 2024Prompt, WorkingPoint: RecoBelow20, pt: [10.0, 20.0]}
+        - {file: EGM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-12-07/electron.json.gz, correction: Electron-ID-SF, year: 2024Prompt, WorkingPoint: Reco20to75, pt: [20.0, 75.0]}
+        - {file: EGM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-12-07/electron.json.gz, correction: Electron-ID-SF, year: 2024Prompt, WorkingPoint: RecoAbove75, pt: [75.0, .inf]}
+    variations: {nominal: sf, up: sfup, down: sfdown}
+    validity: approximate
+    note: >-
+      Prompt electron reconstruction SF, evaluated at supercluster eta.
+      Transfer to displaced electrons with missing inner hits remains unvalidated.
+
+  photon_pixel_veto:
+    kind: object
+    collection: photons
+    cut_object: photons
+    input_fields: {eta: superclusterEta, R9: r9}
+    working_points:
+      pixelSeed:
+        - {file: EGM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-12-07/photon.json.gz, correction: Photon-PixVeto-SF, year: 2024Prompt, WorkingPoint: Loose}
+    variations: {nominal: sf, up: sfup, down: sfdown}
+    validity: approximate
+    note: >-
+      Pixel-veto SF for real photons passing Loose photon ID, evaluated at
+      supercluster eta and R9. Transfer to collimated electron pairs
+      reconstructed as photons remains unvalidated.
+
+  jet_energy:
+    kind: tool
+    file: JME/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-07-16/jet_jerc.json.gz
+    jec: Summer24Prompt24_V5_MC_L1L2L3Res_AK4PFPuppi
+    jes_uncertainty: Summer24Prompt24_V5_MC_Total_AK4PFPuppi
+    jer_resolution: Summer24Prompt24_JRV2_MC_PtResolution_AK4PFPuppi
+    jer_sf: Summer24Prompt24_JRV2_MC_ScaleFactor_AK4PFPuppi
+    jer_sf_uncertainty: Summer24Prompt24_JRV2_MC_SFUncertainty_AK4PFPuppi
+    smear_file: JME/JER-Smearing/2026-09-18/jer_smear.json.gz
+    smear: JERSmear
+    validity: approximate
+    note: >-
+      For explicit AK4 PUPPI jet energy studies in simulation. The stored jet
+      calibration uses Winter24, which differs from the Summer24 V5 recalibration.
+      Its applicability to jets dominated by leptons needs study.

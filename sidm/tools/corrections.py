@@ -441,7 +441,10 @@ class Corrections:
         """Per-object SFs, jagged like objs; objects outside the measured range get 1"""
         entry = self.config[name]
         counts = ak.num(objs, axis=1)
-        values = self._object_inputs(entry, ak.flatten(objs, axis=1))
+        flat = ak.flatten(objs, axis=1)
+        if not len(flat):
+            return ak.unflatten(np.empty(0), counts)
+        values = self._object_inputs(entry, flat)
         values["scale_factors"] = values["ValType"] = entry["variations"][which]
         sf = np.ones(len(values["pt"]))
         for piece in entry["working_points"][working_point]:
@@ -473,7 +476,14 @@ class Corrections:
             edge = np.nextafter(entry["max_abs_eta"], 0)
             eta = np.clip(eta, -edge, edge)
         values = {"pt": pt, "eta": eta, "abseta": np.abs(eta), "year": self.year}
-        if entry["collection"] == "photons":
+        input_fields = entry.get("input_fields", {})
+        if input_fields:
+            for input_name, field in input_fields.items():
+                if field not in objs.fields:
+                    raise KeyError(f"{self.year} {entry['collection']} correction requires "
+                                   f"NanoAOD field {field!r} for {input_name!r}")
+                values[input_name] = np.asarray(objs[field], dtype=np.float64)
+        elif entry["collection"] == "photons":
             barrel = np.asarray(ak.values_astype(objs.isScEtaEB, bool))
             values["HasPixBin"] = values["CSEVBin"] = np.where(barrel, "EBInc", "EEInc")
         return values
@@ -494,6 +504,8 @@ class Corrections:
         corr = self._jet("jec")
         inputs = {"JetA": jets.area, "JetEta": jets.eta, "JetPt": raw_pt,
                   "Rho": ak.broadcast_arrays(rho, jets.pt)[0]}
+        if any(var.name == "JetPhi" for var in corr.inputs):
+            inputs["JetPhi"] = jets.phi
         return evaluate(corr, *[inputs[v.name] for v in corr.inputs])
 
     def jes_uncertainty(self, jets):
