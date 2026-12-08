@@ -328,6 +328,28 @@ I suggest the following workflow for performing a physics study:
 4. If you find you need to define new selections, new cuts, or new histograms, follow the guides below.
 5. Commit your changes as you go and submit a Pull Request once you have a reasonable standalone study or have added new selections, cuts, histograms, objects, classes, or features. Every PR automatically gets an advisory chain report comparing your branch to `main` (cutflows, hist collections, warnings); see [`tests/README.md`](tests/README.md).
 
+### DSA segment totals in EXONanoAOD
+
+For EXONanoAOD, the processor uses `nDTSegments + ceil(trkNumCSCHits / 6)` as
+the DSA segment total in cuts and histograms. The stored total double-counts
+drift-tube (DT) segments. The CSC contribution in this formula is estimated
+from hits. MiniAOD-made ntuples use their native total. The processor also
+recognizes the SIDM MiniAOD maker’s producer signature in the total’s branch
+title when a rebuilt file is copied into an EXONanoAOD directory.
+
+Both `make_fileset` and the Condor worker read the production format from the
+location section name, such as [`exoNanoAOD_v2`](sidm/configs/ntuples/signal_run3_v2_2024.yaml).
+For a section with a custom name, set `ntuple_format: EXONanoAOD` or
+`ntuple_format: MiniAOD` once for that production. A hand-built Coffea fileset
+can set the same field in its metadata. Central logical file names with an
+`EXONanoV…` processing tag are also recognized. For a private file with an
+opaque name, supply the format if its production directory is unknown.
+
+Condor applies the catalog format to new files in the same production directory.
+Use separate batch jobs for EXONanoAOD and MiniAOD-made ntuples. Keep their
+directories distinct when adding new files. The 2024 v2 catalog and census
+exclusions come from [the pinned signal production](https://github.com/murtaza-safdari/SIDM/blob/27598a2d0980a2312b0f70319fe54a23df2e95a3/sidm/configs/ntuples/signal_run3_v2_2024.yaml).
+
 ### How to define a new histogram and add it to a collection
 1. Add an entry to the `hist_defs` dictionary inside [hists.py](https://github.com/btcardwell/SIDM/blob/440069c11e78814da88c86e67fe635d4b655ef6d/analysis/definitions/hists.py). One can potentially do this by mimicking the structure of the existing histograms, but here are some details for those who are interested:
     - Each histogram in `hist_defs` requires a name and Histogram object, which is created using the [Histogram constructor](https://github.com/btcardwell/SIDM/blob/440069c11e78814da88c86e67fe635d4b655ef6d/analysis/tools/histogram.py#L14-L18).

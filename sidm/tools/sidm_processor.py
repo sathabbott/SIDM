@@ -64,6 +64,18 @@ class _AwkwardColumnAccumulator(processor.AccumulatorABC):
             return self._chunks[0]
         return ak.concatenate(self._chunks)
 
+def _apply_exonanoaod_dsa_nsegments(events):
+    """Estimate DT + CSC segments for EXONanoAOD before building any DSA collections."""
+    if utilities.is_exonanoaod(events.metadata.get("ntuple_format", ""), events.metadata.get("filename", "")):
+        dsa = events.DSAMuon
+        # A copied rebuild can live in an EXONanoAOD directory. Its producer
+        # documents the native hit-pattern total in the ROOT branch title.
+        if "SIDMNano/MiniAODDSA" in (dsa.nSegments.layout.purelist_parameter("__doc__") or ""):
+            return
+        csc_hits = ak.values_astype(dsa.trkNumCSCHits, np.int32)
+        events["DSAMuon", "nSegments"] = dsa.nDTSegments + (csc_hits + 5) // 6
+
+
 class SidmProcessor(processor.ProcessorABC):
     """Class to apply selections, make histograms, and make cutflows
 
@@ -172,6 +184,8 @@ class SidmProcessor(processor.ProcessorABC):
             events = events[golden_mask(events.run, events.luminosityBlock)]
             n_removed = n_original - len(events)
             print(f"Applying {year} Golden JSON: {n_removed} events removed")
+
+        _apply_exonanoaod_dsa_nsegments(events)
 
         # create object collections
         # fixme: only include objs used in cuts or hists

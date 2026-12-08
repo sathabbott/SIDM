@@ -102,3 +102,36 @@ def test_files_outside_every_listed_directory_have_no_metadata():
 def test_unlisted_sample_has_no_metadata():
     files = [f"root://cmseos.fnal.gov/{SKIM_DIR}x.root"]
     assert chunk.sample_metadata("NotASample", files) == (None, None)
+
+
+def test_new_files_in_exo_and_miniaod_production_directories(tmp_path):
+    sample = "test_4Mu"
+    root = "root://xcache//store/group/test/2024/"
+    write_yaml(tmp_path / "signal.yaml", {
+        "exoNanoAOD_v2": {"path": root, "samples": {sample: {
+            "path": "signal/", "files": ["old.root"], "year": "2024"}}},
+        "private_rebuild": {"path": root, "ntuple_format": "MiniAOD", "samples": {sample: {
+            "path": "signal/rebuilt/", "files": ["old.root"], "year": "2024"}}},
+    })
+    exo = root + "signal/new.root"
+    mini = root + "signal/rebuilt/new.root"
+    exo_meta, source = chunk.sample_metadata(sample, [exo])
+    assert source == "signal.yaml:exoNanoAOD_v2"
+    assert chunk.utilities.is_exonanoaod(exo_meta["ntuple_format"])
+    mini_meta, source = chunk.sample_metadata(sample, [mini])
+    assert source == "signal.yaml:private_rebuild"
+    assert mini_meta["ntuple_format"] == "MiniAOD"
+    for mixed in ([exo, mini], [mini, exo]):
+        with pytest.raises(ValueError, match="separate jobs"):
+            chunk.sample_metadata(sample, mixed)
+
+
+def test_overlapping_formats_require_provenance_for_unlisted_file(tmp_path):
+    root = "root://cmseos.fnal.gov//store/group/test/same/"
+    menu = {fmt: {"path": root, "samples": {"sig": {"path": "", "files": [leaf]}}}
+            for fmt, leaf in [("exoNanoAOD_v2", "a.root"), ("MiniAOD", "b.root")]}
+    write_yaml(tmp_path / "mixed.yaml", menu)
+    assert chunk.sample_metadata("sig", [root+"a.root"])[0]["ntuple_format"] == "exoNanoAOD_v2"
+    assert chunk.sample_metadata("sig", [root+"b.root"])[0]["ntuple_format"] == "MiniAOD"
+    with pytest.raises(ValueError, match="Ambiguous production format"):
+        chunk.sample_metadata("sig", [root+"new.root"])

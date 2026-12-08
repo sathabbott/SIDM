@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import warnings
 
 import awkward as ak
@@ -254,6 +255,21 @@ def apply_census_veto(file_list, skip_basenames):
     return kept, len(file_list) - len(kept)
 
 
+def is_exonanoaod(ntuple_format="", filename=""):
+    """Recognize the production from a catalog format or a central CMS processing tag."""
+    # Catalogs use names such as exoNanoAOD_v2 and skimmed_llpNanoAOD_v2.
+    tokens = re.split(r"[_-]", ntuple_format.casefold())
+    if any(re.fullmatch(r"exonano(?:aod)?(?:v\d+)?", token) for token in tokens):
+        return True
+    if any(token in ("miniaod", "miniaodsim", "sidmnano", "llpnanoaod", "ffntuple") for token in tokens):
+        return False
+
+    # Only inspect the processing component of an official NanoAOD logical file name.
+    central = re.search(r"/store/(?:mc|data)/[^/]+/[^/]+/NANOAOD(?:SIM)?/([^/]+)/", filename)
+    return bool(central and re.search(r"(?:^|[-_])EXONano(?:AOD)?(?:V\d+)?(?:$|[-_])",
+                                      central.group(1), re.IGNORECASE))
+
+
 def make_fileset(samples, ntuple_version, max_files=-1, location_cfg="signal_v8.yaml", fileset=None,
                  replace_xcache=False, census_skip=None):
     """Make fileset to pass to processor.runner.
@@ -289,6 +305,7 @@ def make_fileset(samples, ntuple_version, max_files=-1, location_cfg="signal_v8.
                 "skim_factor": sample_yaml.get("skim_factor", 1.0),
                 "is_data": sample_yaml.get("is_data", False),
                 "year": sample_yaml.get("year", "2018"),
+                "ntuple_format": locations.get("ntuple_format", ntuple_version),
                 # selects the gen-filter efficiency in postprocess (get_gen_filter_eff)
                 "production": production,
             },

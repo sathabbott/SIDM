@@ -36,16 +36,10 @@ def store_path(url):
 
 
 def sample_metadata(sample, files):
-    """The fileset metadata of sample, from the location YAML its files come from
-
-    Every YAML under sidm/configs/ntuples is searched for an entry named sample
-    whose directory holds the first file, the way make_job_args.py built the
-    filelist. The metadata carries the gen-filter production tag of that YAML
-    (utilities.get_production). Returns (metadata, "<yaml>:<ntuple version>"),
-    or (None, None) when no entry matches.
-    """
+    """Resolve metadata for the requested files using their production directories."""
     import yaml
-    first = store_path(files[0])
+    paths = [store_path(f) for f in files]
+    matches = {path: [] for path in paths}
     for cfg in sorted(NTUPLE_DIR.glob("*.yaml")):
         with open(cfg) as f:
             menu = yaml.load(f, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)) or {}
@@ -53,16 +47,46 @@ def sample_metadata(sample, files):
             entry = (locations.get("samples") or {}).get(sample)
             if not isinstance(entry, dict):
                 continue
-            if first.startswith(store_path(locations["path"] + entry["path"])):
-                metadata = {
-                    "skim_factor": entry.get("skim_factor", 1.0),
-                    "is_data": entry.get("is_data", False) or cfg.name.startswith("data"),
-                    "year": entry.get("year", "2018"),
-                    # selects the gen-filter efficiency in postprocess (get_gen_filter_eff)
-                    "production": utilities.get_production(cfg.name),
-                }
-                return metadata, f"{cfg.name}:{version}"
-    return None, None
+            prefix = locations["path"] + entry["path"]
+            directory = store_path(prefix).rstrip("/") + "/"
+            listed = {store_path(prefix + f) for f in entry.get("files", [])}
+            metadata = {
+                "skim_factor": entry.get("skim_factor", 1.0),
+                "is_data": entry.get("is_data", False) or cfg.name.startswith("data"),
+                "year": entry.get("year", "2018"),
+                "production": utilities.get_production(cfg.name),
+                "ntuple_format": locations.get("ntuple_format", version),
+            }
+            for path in matches:
+                if path in listed or path.startswith(directory):
+                    rank = (path in listed, len(directory))
+                    matches[path].append((rank, metadata, f"{cfg.name}:{version}"))
+
+    selected = []
+    for path in paths:
+        candidates = matches[path]
+        if not candidates:
+            selected.append((None, None))
+            continue
+        best = max(rank for rank, _, _ in candidates)
+        choices = [(meta, source) for rank, meta, source in candidates if rank == best]
+        if len({utilities.is_exonanoaod(meta["ntuple_format"], path) for meta, _ in choices}) > 1:
+            raise ValueError(f"Ambiguous production format for {path} in overlapping catalogs")
+        selected.append(choices[0])
+
+    formats = {utilities.is_exonanoaod((meta or {}).get("ntuple_format", ""), path)
+               for path, (meta, _) in zip(paths, selected)}
+    if len(formats) > 1:
+        raise ValueError("Split EXONanoAOD and other production formats into separate jobs.")
+    if formats == {True}:
+        # Some central LFNs identify EXONano even without a catalog entry.
+        # Carry the common format to every chunk, including private EXONanoAOD files.
+        for meta, source in selected:
+            if meta is not None:
+                if not utilities.is_exonanoaod(meta["ntuple_format"]):
+                    meta["ntuple_format"] = "EXONanoAOD"
+                return meta, source
+    return selected[0]
 
 
 def main():
