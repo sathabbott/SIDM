@@ -1,0 +1,181 @@
+# Eight 2024 signal samples, with 52 matched chunks and 22,400 events per format.
+# The two sections list each sample’s chunks in the same order. The MiniAOD maker
+# used --window-scale 20. Process the two formats as separate filesets.
+
+exoNanoAOD_v2:
+  ntuple_format: EXONanoAOD
+  path: root://xcache//store/group/lpcmetx/SIDM/run3_samplegen/miniaod_study/2024/
+  samples:
+    2Mu2E_1000GeV_0p25GeV_2p0mm:
+      year: "2024"
+      path: "SIDM_BsTo2DpTo2Mu2E_MBs-1000_MDp-0p25_ctau-2p0/"
+      files:
+        - SIDM_BsTo2DpTo2Mu2E_MBs-1000_MDp-0p25_ctau-2p0_2024_s000.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-1000_MDp-0p25_ctau-2p0_2024_s001.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-1000_MDp-0p25_ctau-2p0_2024_s002.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-1000_MDp-0p25_ctau-2p0_2024_s003.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-1000_MDp-0p25_ctau-2p0_2024_s004.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-1000_MDp-0p25_ctau-2p0_2024_h000.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-1000_MDp-0p25_ctau-2p0_2024_h001.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-1000_MDp-0p25_ctau-2p0_2024_h002.root
+    2Mu2E_500GeV_1p2GeV_19p0mm:
+      year: "2024"
+      path: "SIDM_BsTo2DpTo2Mu2E_MBs-500_MDp-1p2_ctau-19p0/"
+      files:
+        - SIDM_BsTo2DpTo2Mu2E_MBs-500_MDp-1p2_ctau-19p0_2024_s000.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-500_MDp-1p2_ctau-19p0_2024_s001.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-500_MDp-1p2_ctau-19p0_2024_s002.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-500_MDp-1p2_ctau-19p0_2024_s003.root
+        - SIDM_BsTo2DpTo2Mu2E_MBs-500_MDp-1p2_ctau-19p0_2024_s004.root
+    4Mu_1000GeV_0p25GeV_2p0mm:
+      year: "2024"
+      path: "SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-0p25_ctau-2p0/"
+      files:
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-0p25_ctau-2p0_2024_s000.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-0p25_ctau-2p0_2024_s001.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-0p25_ctau-2p0_2024_s002.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-0p25_ctau-2p0_2024_s003.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-0p25_ctau-2p0_2024_s004.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-0p25_ctau-2p0_2024_h000.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-0p25_ctau-2p0_2024_h001.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-0p25_ctau-2p0_2024_h002.root
+    4Mu_1000GeV_1p2GeV_0p96mm:
+      year: "2024"
+      path: "SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-1p2_ctau-0p96/"
+      files:
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-1p2_ctau-0p96_2024_s000.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-1p2_ctau-0p96_2024_s001.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-1p2_ctau-0p96_2024_s002.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-1p2_ctau-0p96_2024_s003.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-1p2_ctau-0p96_2024_s004.root
+    4Mu_1000GeV_5p0GeV_40p0mm:
+      year: "2024"
+      path: "SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-5p0_ctau-40p0/"
+      files:
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-5p0_ctau-40p0_2024_s000.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-5p0_ctau-40p0_2024_s001.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-5p0_ctau-40p0_2024_s002.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-5p0_ctau-40p0_2024_s003.root
+        - SIDM_BsTo2DpTo4Mu_MBs-1000_MDp-5p0_ctau-40p0_2024_s004.root
+    4Mu_200GeV_1p2GeV_48p0mm:
+      year: "2024"
+      path: "SIDM_BsTo2DpTo4Mu_MBs-200_MDp-1p2_ctau-48p0/"
+      files:
+        - SIDM_BsTo2DpTo4Mu_MBs-200_MDp-1p2_ctau-48p0_2024_s000.root
+        - SIDM_BsTo2DpTo4Mu_MBs-200_MDp-1p2_ctau-48p0_2024_s001.root
+        - SIDM_BsTo2DpTo4Mu_MBs-200_MDp-1p2_ctau-48p0_2024_s002.root
+        - SIDM_BsTo2DpTo4Mu_MBs-200_MDp-1p2_ctau-48p0_2024_s003.root
+        - SIDM_BsTo2DpTo4Mu_MBs-200_MDp-1p2_ctau-48p0_2024_s004.root
+    4Mu_500GeV_0p25GeV_4p0mm:
+      year: "2024"
+      path: "SIDM_BsTo2DpTo4Mu_MBs-500_MDp-0p25_ctau-4p0/"
+      files:
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-0p25_ctau-4p0_2024_s000.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-0p25_ctau-4p0_2024_s001.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-0p25_ctau-4p0_2024_s002.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-0p25_ctau-4p0_2024_s003.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-0p25_ctau-4p0_2024_s004.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-0p25_ctau-4p0_2024_h000.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-0p25_ctau-4p0_2024_h001.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-0p25_ctau-4p0_2024_h002.root
+    4Mu_500GeV_5p0GeV_80p0mm:
+      year: "2024"
+      path: "SIDM_BsTo2DpTo4Mu_MBs-500_MDp-5p0_ctau-80p0/"
+      files:
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-5p0_ctau-80p0_2024_s000.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-5p0_ctau-80p0_2024_s001.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-5p0_ctau-80p0_2024_s002.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-5p0_ctau-80p0_2024_s003.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-5p0_ctau-80p0_2024_s004.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-5p0_ctau-80p0_2024_h000.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-5p0_ctau-80p0_2024_h001.root
+        - SIDM_BsTo2DpTo4Mu_MBs-500_MDp-5p0_ctau-80p0_2024_h002.root
+
+miniaod_ws20:
+  ntuple_format: MiniAOD
+  path: root://xcache//store/user/sabbott/sidm_condor/run3_miniaod_eight_20261207/nano/
+  samples:
+    2Mu2E_1000GeV_0p25GeV_2p0mm:
+      year: "2024"
+      path: ""
+      files:
+        - Oa_s000.root
+        - Oa_s001.root
+        - Oa_s002.root
+        - Oa_s003.root
+        - Oa_s004.root
+        - Oa_h000.root
+        - Oa_h001.root
+        - Oa_h002.root
+    2Mu2E_500GeV_1p2GeV_19p0mm:
+      year: "2024"
+      path: ""
+      files:
+        - Ob_s000.root
+        - Ob_s001.root
+        - Ob_s002.root
+        - Ob_s003.root
+        - Ob_s004.root
+    4Mu_1000GeV_0p25GeV_2p0mm:
+      year: "2024"
+      path: ""
+      files:
+        - Oc_s000.root
+        - Oc_s001.root
+        - Oc_s002.root
+        - Oc_s003.root
+        - Oc_s004.root
+        - Oc_h000.root
+        - Oc_h001.root
+        - Oc_h002.root
+    4Mu_1000GeV_1p2GeV_0p96mm:
+      year: "2024"
+      path: ""
+      files:
+        - Od_s000.root
+        - Od_s001.root
+        - Od_s002.root
+        - Od_s003.root
+        - Od_s004.root
+    4Mu_1000GeV_5p0GeV_40p0mm:
+      year: "2024"
+      path: ""
+      files:
+        - Oe_s000.root
+        - Oe_s001.root
+        - Oe_s002.root
+        - Oe_s003.root
+        - Oe_s004.root
+    4Mu_200GeV_1p2GeV_48p0mm:
+      year: "2024"
+      path: ""
+      files:
+        - Of_s000.root
+        - Of_s001.root
+        - Of_s002.root
+        - Of_s003.root
+        - Of_s004.root
+    4Mu_500GeV_0p25GeV_4p0mm:
+      year: "2024"
+      path: ""
+      files:
+        - Og_s000.root
+        - Og_s001.root
+        - Og_s002.root
+        - Og_s003.root
+        - Og_s004.root
+        - Og_h000.root
+        - Og_h001.root
+        - Og_h002.root
+    4Mu_500GeV_5p0GeV_80p0mm:
+      year: "2024"
+      path: ""
+      files:
+        - Oh_s000.root
+        - Oh_s001.root
+        - Oh_s002.root
+        - Oh_s003.root
+        - Oh_s004.root
+        - Oh_h000.root
+        - Oh_h001.root
+        - Oh_h002.root

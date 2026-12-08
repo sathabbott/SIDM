@@ -350,6 +350,27 @@ Use separate batch jobs for EXONanoAOD and MiniAOD-made ntuples. Keep their
 directories distinct when adding new files. The 2024 v2 catalog and census
 exclusions come from [the pinned signal production](https://github.com/murtaza-safdari/SIDM/blob/27598a2d0980a2312b0f70319fe54a23df2e95a3/sidm/configs/ntuples/signal_run3_v2_2024.yaml).
 
+### Matched 2024 signal files
+
+The [matched signal catalog](sidm/configs/ntuples/signal_run3_matched_2024.yaml)
+contains the same 52 chunks in each format. Use the same eight sample names on
+both routes and keep their filesets separate.
+
+```python
+catalog = "signal_run3_matched_2024.yaml"
+samples = ["2Mu2E_500GeV_1p2GeV_19p0mm"]
+reference = utilities.make_fileset(samples, "exoNanoAOD_v2", location_cfg=catalog, replace_xcache=True)
+rebuilt = utilities.make_fileset(samples, "miniaod_ws20", location_cfg=catalog, replace_xcache=True)
+```
+
+For Condor, use the section name as `dataset` and the same catalog as
+`location_cfg`. Both paths set the year to 2024 and identify the unfiltered
+Run 3 v2 signal production. The processor computes the generator-weight sum
+from the files it reads. The 2024 certified JSON is registered in
+`run_periods.yaml`. Absolute yields still need the certified luminosity for
+the chosen triggers and the 13.6 TeV model normalization.
+[Available Summer24 corrections](sidm/studies/corrections/README.md#2024-signal-inputs)
+
 ### Electron ID for 2024
 
 The standard selections use the tuned Winter22 nonisolated electron ID for

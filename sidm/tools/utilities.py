@@ -448,7 +448,10 @@ def get_lumi(year, cfg="run_periods.yaml"):
     """Fetch run period lumi from cfg"""
     # assume location_cfg is stored in sidm/configs/
     lumi_menu = load_yaml(f"{BASE_DIR}/configs/" + cfg)
-    return lumi_menu[year]["lumi"]
+    period = lumi_menu[year]
+    if "lumi" not in period:
+        raise KeyError(f"No integrated luminosity in /pb for {year} in {cfg}")
+    return period["lumi"]
 
 _GEN_FILTER_EFF = {}
 _GEN_FILTER_WARNED = set()
@@ -459,10 +462,12 @@ _PRODUCTION_TAGS = {
     "signal_2mu2e_v10.yaml": "v10",
     "signal_4mu_v10.yaml": "v10",
     "ffntuples.yaml": "central",
+    "signal_run3_matched_2024.yaml": "run3_v2",
+    "signal_run3_v2_2024.yaml": "run3_v2",
 }
 
 def get_production(location_cfg):
-    """Production tag of a location config: "v10", "central" (Firefighter ntuples), or None"""
+    """Return the signal production tag for a known location config."""
     return _PRODUCTION_TAGS.get(os.path.basename(location_cfg))
 
 def get_gen_filter_eff(dataset, production=None, cfg="signal_gen_filter_eff.yaml", default=1.0,
@@ -474,11 +479,12 @@ def get_gen_filter_eff(dataset, production=None, cfg="signal_gen_filter_eff.yaml
     holds the per-point efficiency of each production. Sample names are shared
     between productions, so the production tag (set by make_fileset from the
     location config, see get_production) selects the entry: "v10" -> v10.eff,
-    "central" -> central.eff. Returns 1.0 for non-signal datasets, and default
+    "central" -> central.eff. Run 3 v2 signal is generated without this filter.
+    Returns 1.0 for non-signal datasets, and default
     for a signal dataset with no tag, an unknown tag, or no entry in cfg,
     printing a warning once per dataset if warn.
     """
-    if not dataset.startswith(("2Mu2E", "4Mu")):
+    if production == "run3_v2" or not dataset.startswith(("2Mu2E", "4Mu")):
         return 1.0
     # assume cfg is stored in sidm/configs/; load it once
     if cfg not in _GEN_FILTER_EFF:
