@@ -84,6 +84,7 @@ DEFAULTS = {
     "selections_cfg": "configs/selections.yaml",   # relative to sidm/
     "electron_id": "default",
     "allow_data": False,
+    "trace_mode": "none",
     "logs_dir": None,          # logs_<name>
     "filelists_dir": None,     # filelists_<name>
     "job_list_prefix": None,   # job_args_<name>
@@ -167,6 +168,12 @@ class Campaign:
         if not isinstance(c["allow_data"], bool):
             raise ValueError(f"{path}: allow_data must be true or false")
         self.allow_data = c["allow_data"]
+        self.trace_mode = c["trace_mode"]
+        if self.trace_mode not in ("none", "pileup", "cutflow"):
+            raise ValueError(f"{path}: trace_mode must be 'none', 'pileup', or 'cutflow'")
+        if self.trace_mode != "none" and (self.allow_data or self.corrections != "pileup"
+                                          or self.hist_mode != "syst"):
+            raise ValueError(f"{path}: paired tracing needs simulation, pileup corrections and hist_mode syst")
         self.logs_dir = os.path.join(CONDOR, _plain(c["logs_dir"] or f"logs_{self.name}", "logs_dir"))
         self.filelists_dir = os.path.join(CONDOR, _plain(c["filelists_dir"] or f"filelists_{self.name}",
                                                          "filelists_dir"))
@@ -225,6 +232,7 @@ class Campaign:
             "SELECTIONS_CFG": self.selections_cfg,
             "ALLOW_DATA": "allow-data" if self.allow_data else "no",
             "ELECTRON_ID": self.electron_id,
+            "TRACE_MODE": self.trace_mode,
             "LOGS": os.path.relpath(self.logs_dir, CONDOR),
             "MEMORY": memory or self.request_memory,
             "MAX_RETRIES": str(self.max_retries),

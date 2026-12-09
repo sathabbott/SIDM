@@ -125,15 +125,27 @@ def test_submit():
     check("every macro of the submit file is given", used == set(macros))
     arguments = re.search(r"^arguments = (.*)$", sub, re.M).group(1)
     expanded = re.sub(r"\$\((\w+)\)", lambda m: macros.get(m.group(1), m.group(0)), arguments)
-    # The original nine arguments, then the selections file, data guard, and electron ID.
+    # The original nine arguments, then selections, data guard, electron ID and trace mode.
     old = ("$(sample) $(chunk) $(filelist) root://cmseos.fnal.gov//store/user/$ENV(USER)/sidm_condor/"
            "CorrectionsChunks_v1 base,2mu2e,4mu,2mu2e_sr,4mu_sr,Z_to_mumu_control_region "
            "corrections_study pileup,l1_prefiring,muon_id,electron_reco syst photon_pixel_veto")
     check("arguments as in submit_corrections.sub", expanded == old.replace("$ENV(USER)", os.environ["USER"])
-          + " configs/selections.yaml no default")
+          + " configs/selections.yaml no default none")
     template = campaign.load_campaign("template").submit_macros(job_list)
     check("argument 9 is none, not empty", template["MONITOR"] == "none")
     check("data guard kept", template["ALLOW_DATA"] == "no")
+    check("tracing defaults off", template["TRACE_MODE"] == "none")
+    cfg = corrections_config()
+    cfg.update(corrections=["pileup"], trace_mode="cutflow")
+    check("cutflow opt-in reaches submit",
+          campaign.Campaign(cfg).submit_macros(job_list)["TRACE_MODE"] == "cutflow")
+    cfg["allow_data"] = True
+    try:
+        campaign.Campaign(cfg)
+    except ValueError as exc:
+        check("tracing refuses a data-enabled campaign", "paired tracing needs simulation" in str(exc))
+    else:
+        check("tracing refuses a data-enabled campaign", False)
     with open(os.path.join(campaign.CONDOR, "run_job.sh"), encoding="utf8") as f:
         run_job = f.read()
     check("run_job.sh takes the 11th argument", "${11:-no}" in run_job and "--allow-data" in run_job)

@@ -35,6 +35,13 @@ SELECTIONS_CFG=${10:-configs/selections.yaml}
 ALLOW_DATA=${11:-no}
 # Optional positional arg 12: per-year electron ID or explicit Fall17V2 WPL.
 ELECTRON_ID=${12:-default}
+# Optional positional arg 13: matched simulation event diagnostics.
+case "${13:-none}" in
+    none)    TRACE_FLAGS=() ;;
+    pileup)  TRACE_FLAGS=(--trace-pileup) ;;
+    cutflow) TRACE_FLAGS=(--trace-cutflow-events) ;;
+    *) echo "unknown trace mode '${13}' (none, pileup or cutflow)"; exit 2 ;;
+esac
 case "${ALLOW_DATA}" in
     allow-data) DATA_FLAGS=(--allow-data) ;;
     no)         DATA_FLAGS=() ;;
@@ -139,7 +146,8 @@ python condor/run_sidm_chunk.py \
     --selections-cfg "${SELECTIONS_CFG}" \
     --electron-id "${ELECTRON_ID}" \
     ${HIST_FLAGS[@]+"${HIST_FLAGS[@]}"} \
-    ${DATA_FLAGS[@]+"${DATA_FLAGS[@]}"}
+    ${DATA_FLAGS[@]+"${DATA_FLAGS[@]}"} \
+    ${TRACE_FLAGS[@]+"${TRACE_FLAGS[@]}"}
 
 echo "Output:"
 ls -lh "${OUTFILE}"

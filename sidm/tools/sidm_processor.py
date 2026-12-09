@@ -326,6 +326,14 @@ class SidmProcessor(processor.ProcessorABC):
                     sel_objs["weight_factors"] = ak.zip(ch_weights.factor_columns(
                         ["genWeight"] + self.corrections + self.monitored))
 
+                # Capture the same cumulative masks that add rows to the cutflow.
+                traced_cuts = {}
+                if getattr(self, "trace_cutflow_events", False):
+                    def capture_cut(name, objects):
+                        """Store the surviving event IDs and weights after this cut."""
+                        value = self._to_debug_array(self.debug_branches["category"](objects, events))
+                        traced_cuts[name] = _AwkwardColumnAccumulator([value])
+                    evt_selection.capture_cutflow_events = capture_cut
                 # apply event selection
                 sel_objs = evt_selection.apply_evt_cuts(sel_objs)
 
@@ -340,6 +348,8 @@ class SidmProcessor(processor.ProcessorABC):
                     debug_output[lj_reco_key][channel] = self.fill_debug_branches(
                         sel_objs, events
                     )
+                    if traced_cuts:
+                        debug_output[lj_reco_key][channel]["cutflow_events"] = traced_cuts
 
                 # fill all hists
 

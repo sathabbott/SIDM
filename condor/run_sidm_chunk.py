@@ -124,7 +124,12 @@ def main():
         help="process collision data. Off by default because the analysis is blinded: "
              "a chunk whose files are data stops before anything is read.")
 
+    parser.add_argument("--trace-pileup", action="store_true",
+                        help="trace paired 2024 simulation events and ABCD coordinates")
+    parser.add_argument("--trace-cutflow-events", action="store_true",
+                        help="trace event weights at each cumulative cut; implies --trace-pileup")
     args = parser.parse_args()
+    trace_pileup = args.trace_pileup or args.trace_cutflow_events
 
     files = read_filelist(args.filelist)
     # SidmProcessor.process reads events.metadata["is_data"] / ["skim_factor"] /
@@ -140,6 +145,8 @@ def main():
     if looks_like_data and not args.allow_data:
         sys.exit(f"ERROR: {args.sample} is collision data ({source or 'a /SIDM/Data/ path'}). "
                  "The analysis is blinded; pass --allow-data to process it on purpose.")
+    if trace_pileup and (looks_like_data or args.allow_data):
+        sys.exit("ERROR: Paired event tracing is restricted to 2024 simulation.")
     print("Sample metadata:", metadata, "from", source)
     fileset = {args.sample: {"files": files, "metadata": metadata}}
 
@@ -180,6 +187,11 @@ def main():
         selections_cfg=args.selections_cfg,
         electron_id=args.electron_id,
     )
+
+    if trace_pileup:
+        from sidm.studies.run3_task3.paired.trace_pileup import attach
+        attach(p, metadata, source)
+        p.trace_cutflow_events = args.trace_cutflow_events
 
     try:
         output = runner.run(

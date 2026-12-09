@@ -967,6 +967,12 @@ What it takes care of, from the lessons of the corrections campaign:
 - **2024 electron ID.** Standard selections use the tuned Winter22 score for both
   input formats. Set `electron_id: fall17v2_wpl` for a MiniAOD-made sample with the
   Fall17V2 WPL decision stored. Use a separate campaign name for that comparison.
+- **Matched 2024 simulation traces.** `trace_mode: pileup` records the selected
+  event IDs and ABCD coordinates with their weights. `trace_mode: cutflow` also
+  records each cumulative cut. Both modes require `corrections: [pileup]`,
+  `hist_mode: syst`, and explicit 2024 simulation metadata. The default is
+  `trace_mode: none`. For these modes, package the study modules using the
+  [study tar command](../sidm/studies/run3_task3/README.md). See the [paired study](../sidm/studies/run3_task3/paired/README.md).
 - **Collision data.** The analysis is blinded, so `jobs` and `submit` refuse a campaign whose
   job lists hold collision data (a `data*.yaml` location config, or samples marked
   `is_data`) unless the config sets `allow_data: true`, which passes `--allow-data` to the

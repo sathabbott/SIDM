@@ -87,6 +87,9 @@ class Selection:
         """Evaluate all event cuts and apply results to object collections"""
         self.cutflow.add_row("None", ak.count(objs["evt_weights"]), ak.sum(objs["evt_weights"]),
                              self.variation_sums(objs))
+        capture = getattr(self, "capture_cutflow_events", None)
+        if capture is not None:
+            capture("None", objs)
         sel_objs = objs.copy()
         for cut in self.evt_cuts:
             # evaluate cuts
@@ -145,6 +148,9 @@ class Selection:
                         raise
                     print(f"Warning: Unable to apply event cuts to evt_weights. Skipping. "
                           f"({type(e).__name__}: {e})")
+                else:
+                    if capture is not None:
+                        capture(cut, sel_objs)
 
         return sel_objs
 
