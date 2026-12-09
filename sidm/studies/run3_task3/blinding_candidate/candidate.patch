@@ -1,0 +1,559 @@
+--- a/condor/run_sidm_chunk.py
++++ b/condor/run_sidm_chunk.py
+@@ -1,6 +1,8 @@
+ #!/usr/bin/env python3
+ 
+ import argparse
++from contextlib import redirect_stderr, redirect_stdout
++from types import SimpleNamespace
+ import os
+ import sys
+ from pathlib import Path
+@@ -35,7 +37,7 @@
+     return url[url.index("/store/"):] if "/store/" in url else url
+ 
+ 
+-def sample_metadata(sample, files):
++def sample_metadata(sample, files, required_source=None):
+     """Resolve metadata for the requested files using their production directories."""
+     import yaml
+     paths = [store_path(f) for f in files]
+@@ -58,6 +60,9 @@
+                 "ntuple_format": locations.get("ntuple_format", version),
+             }
+             for path in matches:
++                if required_source is not None:
++                    if f"{cfg.name}:{version}" != required_source or path not in listed:
++                        continue
+                 if path in listed or path.startswith(directory):
+                     rank = (path in listed, len(directory))
+                     matches[path].append((rank, metadata, f"{cfg.name}:{version}"))
+@@ -73,6 +78,11 @@
+         if len({utilities.is_exonanoaod(meta["ntuple_format"], path) for meta, _ in choices}) > 1:
+             raise ValueError(f"Ambiguous production format for {path} in overlapping catalogs")
+         selected.append(choices[0])
++
++    if required_source is not None:
++        if not selected or any(meta != selected[0][0] or source != required_source for meta, source in selected):
++            return None, None
++        return selected[0]
+ 
+     formats = {utilities.is_exonanoaod((meta or {}).get("ntuple_format", ""), path)
+                for path, (meta, _) in zip(paths, selected)}
+@@ -89,6 +99,17 @@
+     return selected[0]
+ 
+ 
++def blinded_output(output, files):
++    """Keep safe analysis outputs and file coverage without raw entry ranges."""
++    if output.get("exception") or not isinstance(output.get("out"), dict):
++        raise ValueError("The blinded runner did not return a complete result")
++    processed = {store_path(item.filename) for item in output.get("processed", ())}
++    if processed != {store_path(path) for path in files} or len(processed) != len(files):
++        raise ValueError("The blinded runner did not process every declared input")
++    return {"out": output["out"], "processed": [SimpleNamespace(filename=f) for f in sorted(processed)],
++            "exception": 0}
++
++
+ def main():
+     parser = argparse.ArgumentParser()
+     parser.add_argument("--sample", required=True)
+@@ -113,7 +134,7 @@
+         help="corrections to evaluate without applying them (comma-separated); they add "
+              "with_<name> weight categories. Empty or 'none' for none.")
+     parser.add_argument(
+-        "--selections-cfg", default="configs/selections.yaml",
++        "--selections-cfg", default=None,
+         help="selections file the channels are read from, relative to sidm/ "
+              "(SidmProcessor's selections_cfg)")
+     parser.add_argument(
+@@ -128,19 +149,34 @@
+                         help="trace paired 2024 simulation events and ABCD coordinates")
+     parser.add_argument("--trace-cutflow-events", action="store_true",
+                         help="trace event weights at each cumulative cut; implies --trace-pileup")
++    parser.add_argument("--blind-2024-source", default=None, metavar="CATALOG:DATASET",
++                        help="Explicit exact catalog route for a separately approved blinded 2024 pilot.")
+     args = parser.parse_args()
+     trace_pileup = args.trace_pileup or args.trace_cutflow_events
+ 
++    blind_2024 = args.blind_2024_source is not None
+     files = read_filelist(args.filelist)
++    if blind_2024 and (not args.allow_data or not files or args.selections_cfg is None):
++        sys.exit("The blinded 2024 pilot requires an approved exact route and an explicit control selection.")
++    if args.selections_cfg is None:
++        args.selections_cfg = "configs/selections.yaml"
+     # SidmProcessor.process reads events.metadata["is_data"] / ["skim_factor"] /
+     # ["year"] without .get() defaults, so a bare {sample: files} fileset crashes
+     # with KeyError. Take them from the location YAML the filelist was built
+     # from: the skim factor sets the normalisation of the skimmed backgrounds.
+-    metadata, source = sample_metadata(args.sample, files)
++    if blind_2024:
++        metadata, source = sample_metadata(args.sample, files, args.blind_2024_source)
++        if (not metadata or metadata.get("is_data") is not True or str(metadata.get("year")) != "2024"
++                or metadata.get("skim_factor") != 1.0 or source != args.blind_2024_source):
++            sys.exit("Every blinded pilot input must resolve to the explicit 2024 data catalog route.")
++    else:
++        metadata, source = sample_metadata(args.sample, files)
+     if metadata is None:
+         print(f"WARNING: no location YAML lists {args.sample} with these files; "
+               "using MC defaults (skim_factor 1, year 2018)")
+         metadata = {"is_data": False, "skim_factor": 1.0, "year": "2018"}
++    if metadata["is_data"] and str(metadata.get("year")) == "2024" and not blind_2024:
++        sys.exit("Use the separately approved blinded route for registered 2024 data.")
+     looks_like_data = metadata["is_data"] or any("/SIDM/Data/" in f for f in files)
+     if looks_like_data and not args.allow_data:
+         sys.exit(f"ERROR: {args.sample} is collision data ({source or 'a /SIDM/Data/ path'}). "
+@@ -160,9 +196,9 @@
+         print("  ", f)
+ 
+     runner = processor.Runner(
+-        executor=processor.FuturesExecutor(workers=args.workers),
++        executor=processor.FuturesExecutor(workers=args.workers, status=not blind_2024),
+         schema=llpnanoaodschema.LLPNanoAODSchema,
+-        skipbadfiles=True,
++        skipbadfiles=not blind_2024,
+         chunksize=args.chunksize,
+     )
+ 
+@@ -186,12 +222,22 @@
+         monitor_corrections=monitored or None,
+         selections_cfg=args.selections_cfg,
+         electron_id=args.electron_id,
++        blind_2024=blind_2024,
+     )
+ 
+     if trace_pileup:
+         from sidm.studies.run3_task3.paired.trace_pileup import attach
+         attach(p, metadata, source)
+         p.trace_cutflow_events = args.trace_cutflow_events
++    if blind_2024:
++        try:
++            with open(os.devnull, "w", encoding="utf8") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
++                output = runner.run(fileset, treename=args.treename, processor_instance=p)
++            output = blinded_output(output, files)
++        except Exception:
++            sys.exit("Blinded 2024 pilot failed before writing analysis output.")
++        coffea.util.save(output, args.output)
++        return
+ 
+     try:
+         output = runner.run(
+--- a/sidm/definitions/hists.py
++++ b/sidm/definitions/hists.py
+@@ -895,6 +895,11 @@
+ # event cuts select: LJ0 is its muon-type lepton jet (the leading one in 4mu), LJ1 the other
+ # one (the egamma-type one in 2mu2e, the subleading one in 4mu). The edges hold the cuts of
+ # every working point used so far, so that each region is a sum of whole bins.
++ISO_CUT = 0.25
++DPHI_CUT = 2.0
++MASS_CUT = 150.0
++PIXEL_HIT_MAX = 2.5
++LOST_HIT_MIN = 0.5
+ ABCD_ISO_EDGES = [0, 0.25, 0.3, 0.5]
+ ABCD_HITS_EDGES = [-0.5, 0.5, 2.5, 3.5]
+ ABCD_DPHI_EDGES = [0, 2.0, 2.4, 2.6, math.pi]
+--- a/sidm/studies/limit_plotting/shape_tools.py
++++ b/sidm/studies/limit_plotting/shape_tools.py
+@@ -41,6 +41,7 @@
+ import numpy as np
+ 
+ import datacard_tools as dt
++from sidm.definitions.hists import DPHI_CUT, ISO_CUT, LOST_HIT_MIN, MASS_CUT, PIXEL_HIT_MAX
+ from datacard_tools import ABCD_REGIONS, SR_ABCD_REGION, BlindingError, Yield
+ 
+ 
+@@ -520,11 +521,6 @@
+ # (datacard_tools.CHANNELS), as for the pre-binned layout.
+ SIXD_HISTS = {"SR_2mu2e": "abcd6d_2mu2e", "SR_4mu": "abcd6d_4mu"}
+ 
+-ISO_CUT = 0.25
+-DPHI_CUT = 2.0
+-MASS_CUT = 150.0
+-PIXEL_HIT_MAX = 2.5      # disp <= 2, cut placed on the edge between 2 and 3
+-LOST_HIT_MIN = 0.5       # disp >= 1
+ 
+ 
+ @dataclass(frozen=True)
+--- /dev/null
++++ b/sidm/tools/blinding.py
+@@ -0,0 +1,63 @@
++"""Nominal offline region-A mask for the opt-in 2024 worker candidate."""
++
++import awkward as ak
++import numpy as np
++
++from sidm.definitions.cuts import evt_cut_defs
++from sidm.definitions.hists import (
++    DPHI_CUT, ISO_CUT, LOST_HIT_MIN, MASS_CUT, PIXEL_HIT_MAX, hist_defs,
++)
++
++NOMINAL_CHANNELS = ("SR_2mu2e", "SR_4mu")
++
++
++def checked_mask(values, length):
++    """Require a one-dimensional complete Boolean mask with one entry per event."""
++    mask = ak.to_numpy(values, allow_missing=False)
++    if mask.shape != (length,) or mask.dtype.kind != "b":
++        raise ValueError("Expected a complete one-dimensional Boolean mask")
++    return mask
++
++
++def check_object_mask(mask, objects):
++    """Require a complete Boolean decision for every object, preserving event offsets."""
++    if len(mask) != len(objects) or mask.ndim != objects.ndim:
++        raise ValueError("Object cut mask does not match the input collection")
++    for axis in range(1, objects.ndim):
++        same_counts = ak.num(mask, axis=axis) == ak.num(objects, axis=axis)
++        if not ak.all(ak.fill_none(same_counts, False, axis=None)):
++            raise ValueError("Object cut mask does not match the input collection")
++    size = int(ak.sum(ak.num(mask, axis=mask.ndim - 1)))
++    if size:
++        checked_mask(ak.flatten(mask, axis=None), size)
++
++
++def check_input_flags(events):
++    """Validate the working flag schema, independently of the offline veto."""
++    checked_mask(evt_cut_defs["pass triggers"]({"hlt": events.HLT}), len(events))
++    checked_mask(evt_cut_defs["pass flags"]({"flags": events.Flag}), len(events))
++
++
++def offline_region_a(objs, event_cuts, channel, length):
++    """Combine the pinned offline event steps with nominal pair-coordinate cuts."""
++    eligible = np.ones(length, dtype=bool)
++    for cut in dict.fromkeys(event_cuts):
++        if cut != "pass triggers":
++            eligible &= checked_mask(evt_cut_defs[cut](objs), length)
++    if not np.any(eligible):
++        return eligible
++
++    hist = hist_defs[f"abcd6d_{channel.removeprefix('SR_')}"]
++    coordinates = {axis.name: ak.to_numpy(axis.fill_func(objs, eligible), allow_missing=False)
++                   for axis in hist.axes}
++    if any(values.shape != (int(eligible.sum()),) or not np.all(np.isfinite(values))
++           for values in coordinates.values()):
++        raise ValueError("Missing or invalid nominal pair coordinates")
++    second_leg = (coordinates["disp1"] >= LOST_HIT_MIN if channel == "SR_2mu2e"
++                  else coordinates["disp1"] < PIXEL_HIT_MAX)
++    eligible[eligible] = (
++        (coordinates["iso0"] < ISO_CUT) & (coordinates["iso1"] < ISO_CUT)
++        & (coordinates["abs_dphi"] >= DPHI_CUT) & (coordinates["ljlj_mass"] >= MASS_CUT)
++        & (coordinates["disp0"] < PIXEL_HIT_MAX) & second_leg
++    )
++    return eligible
+--- a/sidm/tools/selection.py
++++ b/sidm/tools/selection.py
+@@ -8,6 +8,7 @@
+     add_lj_candidates, lj_candidate_names, lj_parents, refresh_lj_children,
+ )
+ from sidm.tools.cutflow import SimpleCutflow
++from sidm.tools.blinding import checked_mask, check_object_mask
+ import traceback
+ 
+ class CollectionRecorder(dict):
+@@ -38,7 +39,8 @@
+     selection are accepted by Selection() as lists of strings.
+     """
+ 
+-    def __init__(self, cuts, verbose=False):
++    def __init__(self, cuts, verbose=False, strict=False):
++        self.strict = strict
+         self.evt_cuts = cuts # list of names of cuts to be applied
+         self.cutflow = SimpleCutflow() # will be filled later when cuts are evaluated
+         self.verbose = verbose
+@@ -97,7 +99,11 @@
+                 print("Applying cut:", cut)
+             try:
+                 mask = evt_cut_defs[cut](sel_objs)
++                if self.strict:
++                    mask = checked_mask(mask, len(sel_objs['evt_weights']))
+             except Exception as e:
++                if self.strict:
++                    raise ValueError(f'Required event cut failed: {cut}') from None
+                 # An I/O failure means an unreadable chunk, not an unevaluable cut.
+                 if isinstance(e, OSError) or "I/O operation" in str(e):
+                     raise
+@@ -131,7 +137,7 @@
+                     if name == "evt_weights":
+                         weights_masked = True
+                 except Exception as e:
+-                    if isinstance(e, OSError) or "I/O operation" in str(e):
++                    if self.strict or isinstance(e, OSError) or "I/O operation" in str(e):
+                         raise
+                     print(f"Warning: Unable to apply event cuts to {name}. Skipping. "
+                           f"({type(e).__name__}: {e})")
+@@ -165,15 +171,18 @@
+     selection are accepted by JaggedSelection() as lists of strings.
+     """
+ 
+-    def __init__(self, cuts, verbose=False):
++    def __init__(self, cuts, verbose=False, strict=False):
+         self.obj_cuts = cuts # dict of cuts to be applied
+         self.verbose = verbose
++        self.strict = strict
+ 
+     def apply_obj_cuts(self, objs):
+         """Apply object cuts sequentially"""
+         sel_objs = objs.copy()
+         for obj, cuts in self.obj_cuts.items():
+             if obj not in objs:
++                if self.strict:
++                    raise ValueError(f"Missing required object collection: {obj}")
+                 print(f"Warning: {obj} not found in sample. "
+                       f"The following cuts will not be applied: {cuts}")
+                 continue
+@@ -183,17 +192,17 @@
+                     print(f"Applying {obj} {cut}")
+                 try:
+                     if obj == "muons" or obj == "dsaMuons":
+-                        # Notice the change in syntax here, driven by the need to apply the nested selection in the same way
+-                        # Eventually should change every cut to this form
+-                        sel_objs[obj] = sel_objs[obj][obj_cut_defs[obj][cut](sel_objs,sel_objs[obj])]
++                        mask = obj_cut_defs[obj][cut](sel_objs, sel_objs[obj])
+                     else:
+                         mask = obj_cut_defs[obj][cut](sel_objs)
+-                        if obj == "ljs" or obj in lj_parents:
+-                            # An undefined LJ criterion is not a surviving jet.
+-                            mask = ak.fill_none(mask, False)
+-                        sel_objs[obj] = sel_objs[obj][mask]
++                    if self.strict:
++                        check_object_mask(mask, sel_objs[obj])
++                    if obj == "ljs" or obj in lj_parents:
++                        # An undefined LJ criterion is not a surviving jet.
++                        mask = ak.fill_none(mask, False)
++                    sel_objs[obj] = sel_objs[obj][mask]
+                 except Exception as e:
+-                    if isinstance(e, OSError) or "I/O operation" in str(e):
++                    if self.strict or isinstance(e, OSError) or "I/O operation" in str(e):
+                         raise
+                     print(f"Warning: Unable to apply {cut} for {obj}. Skipping. Error message: {e}")
+                     traceback.print_exc()
+@@ -218,7 +227,8 @@
+     selection are accepted by NestedSelection() as lists of strings.
+     """
+ 
+-    def __init__(self, cuts, verbose=False):
++    def __init__(self, cuts, verbose=False, strict=False):
++        self.strict = strict
+         self.obj_cuts = cuts # dict of cuts to be applied
+         self.verbose = verbose
+ 
+@@ -237,8 +247,13 @@
+ 
+                 for cut in cuts:
+                     try:
+-                        sel_nested_objs = sel_nested_objs[obj_cut_defs[obj][cut](all_objs, sel_nested_objs)]
++                        mask = obj_cut_defs[obj][cut](all_objs, sel_nested_objs)
++                        if self.strict:
++                            check_object_mask(mask, sel_nested_objs)
++                        sel_nested_objs = sel_nested_objs[mask]
+                     except Exception as e:
++                        if self.strict:
++                            raise
+                         print(f"Warning: Unable to apply {cut} for nested {obj_name} collection. Skipping.... {e}")
+                 return sel_nested_objs
+ 
+--- a/sidm/tools/sidm_processor.py
++++ b/sidm/tools/sidm_processor.py
+@@ -17,6 +17,7 @@
+ from sidm.tools import selection, cutflow, utilities
+ from sidm.tools.corrections import Corrections, resolve_names, weight_categories
+ from sidm.tools.lj_vertex_chi2 import lj_best_vertex_chi2
++from sidm.tools import blinding
+ from sidm.definitions.hists import hist_defs, counter_defs, vtx_chi2_or_raw_dsa_hists, probe_hists
+ from sidm.definitions.objects import (preLj_objs, postLj_objs, postLj_objs_MC, on_demand_preLj_objs,
+                                      on_demand_probe_objs, add_lj_candidates)
+@@ -103,10 +104,15 @@
+         syst_hists=False,
+         monitor_corrections=None,
+         electron_id="default",
++        blind_2024=False,
+     ):
+         if electron_id not in ("default", "fall17v2_wpl"):
+             raise ValueError(f"electron_id must be 'default' or 'fall17v2_wpl', got {electron_id!r}")
+         self.electron_id = electron_id
++        self.blind_2024 = blind_2024
++        if blind_2024 and (debug or verbose or syst_hists or corrections or monitor_corrections
++                           or tuple(hist_collection_names) != ("abcd_limits_data",)):
++            raise ValueError("The blinded pilot accepts only the uncorrected ABCD data collection")
+         self.channel_names = channel_names
+         self.hist_collection_names = hist_collection_names
+         self.lj_reco_choices = lj_reco_choices
+@@ -173,7 +179,48 @@
+                              "cannot be both applied and monitored")
+ 
+     def process(self, events):
+-        """Apply selections, make histograms and cutflow"""
++        """Apply the optional 2024 offline veto before any analysis output."""
++        if not self.blind_2024:
++            return self._process(events)
++        try:
++            if events.metadata.get("is_data") is not True or str(events.metadata.get("year")) != "2024":
++                raise ValueError("Expected explicitly identified 2024 data")
++            if events.metadata.get("skim_factor") != 1.0:
++                raise ValueError("Expected unit skim factor")
++            blinding.check_input_flags(events)
++            cert = utilities.load_yaml(f"{BASE_DIR}/{self.run_periods_cfg}")["2024"]["golden_json"]
++            golden = lumi_tools.LumiMask(f"{BASE_DIR}/data/{cert}")
++            certified = events[blinding.checked_mask(golden(events.run, events.luminosityBlock), len(events))]
++            if not len(certified):
++                return self._empty_blinded(events)
++            probe = SidmProcessor(list(blinding.NOMINAL_CHANNELS), [], corrections=None)
++            veto = probe._process(certified, offline_probe=True)
++            retained = certified[~blinding.checked_mask(veto, len(certified))]
++            if not len(retained):
++                return self._empty_blinded(events)
++            return self._process(retained)
++        except Exception:
++            # Worker diagnostics must never print a failing event or its fields.
++            raise ValueError("Cannot establish the 2024 offline veto and control selection") from None
++
++    def _empty_blinded(self, events):
++        """Return the same safe output when certification or the veto keeps no events."""
++        return {events.metadata["dataset"]: {
++            "cutflow": {},
++            "hists": {name: obj.hist for name, obj in self.build_histograms().items()},
++            "counters": {},
++            "metadata": {
++                "n_evts": 0, "scaled_sum_weights": 0.0,
++                "year": processor.set_accumulator(["2024"]),
++                "is_data": processor.set_accumulator([True]),
++                "production": processor.set_accumulator([events.metadata.get("production")]),
++                "unweighted_hist": processor.set_accumulator([self.unweighted_hist]),
++            },
++        }}
++
++    def _process(self, events, offline_probe=False):
++        """Apply nominal preprocessing, returning only an internal mask for a probe."""
++        strict = offline_probe or self.blind_2024
+         is_data = events.metadata["is_data"]
+         year = str(events.metadata["year"])
+         # gen-filter production tag from make_fileset; absent in hand-built filesets
+@@ -181,7 +228,7 @@
+ 
+         # apply golden json
+         n_removed = 0
+-        if is_data:
++        if is_data and not strict:
+             run_periods_cfg = utilities.load_yaml(f"{BASE_DIR}/{self.run_periods_cfg}")
+             golden_mask = lumi_tools.LumiMask(f"{BASE_DIR}/data/{run_periods_cfg[year]['golden_json']}")
+             n_original = len(events)
+@@ -198,7 +245,8 @@
+             try:
+                 obj = obj_def(events)
+             except AttributeError:
+-                print(f"Warning: {obj_name} not found in this sample. Skipping.")
++                if not offline_probe:
++                    print(f"Warning: {obj_name} not found in this sample. Skipping.")
+                 continue
+             objs[obj_name] = obj
+ 
+@@ -226,11 +274,16 @@
+         debug_output = {} if self.debug else None
+ 
+         # define histograms
+-        hists = self.build_histograms()
++        hists = {} if offline_probe else self.build_histograms()
++        veto = np.zeros(len(events), dtype=bool) if offline_probe else None
+ 
+         # define pre-lj object, lj, post-lj obj, and event cuts per channel
+         ch_cuts = self.build_cuts()
+         self.resolve_electron_id(ch_cuts, year, objs.get("electrons"))
++        if strict:
++            for cuts in ch_cuts.values():
++                cuts["obj"] = {name: obj_cuts for name, obj_cuts in cuts["obj"].items()
++                               if name not in ("genMus", "genEs")}
+ 
+         # define event weights. evt_weights stays the plain genWeight: it sets
+         # the lumi*xs normalization, which must not include the corrections.
+@@ -240,8 +293,10 @@
+             if self.corrections:
+                 corrector = Corrections(year, self.corrections + self.monitored)
+                 weights = corrector.event_weights(events)
++        elif not strict:
++            evt_weights = ak.broadcast_arrays(1.0, self.obj_defs["met"](events))[0]
+         else:
+-            evt_weights = ak.broadcast_arrays(1.0, self.obj_defs["met"](events))[0]
++            evt_weights = ak.ones_like(events.event, dtype=np.float64)
+ 
+         # The lepton jets depend only on the pre-LJ object cuts and lj_reco, so
+         # channels that share both (e.g. base, 2mu2e and 4mu) reuse one
+@@ -250,8 +305,8 @@
+ 
+         # loop through lj reco choices and channels, treating each lj+channel pair as a unique Selection
+         for channel, cuts in ch_cuts.items():
+-            obj_selection = selection.JaggedSelection(cuts["obj"], self.verbose)
+-            nested_selection = selection.NestedSelection(cuts["obj"], self.verbose)
++            obj_selection = selection.JaggedSelection(cuts["obj"], self.verbose, strict)
++            nested_selection = selection.NestedSelection(cuts["obj"], self.verbose, strict)
+ 
+             for lj_reco in self.lj_reco_choices:
+                 cache_key = (repr(cuts["obj"]), lj_reco)
+@@ -296,9 +351,13 @@
+                         lj_cache[cache_key]["dsaMuonsRaw"] = copy.copy(sel_objs["dsaMuonsRaw"])
+ 
+                 built_from = {} if weights is not None else None
+-                sel_objs = self.select_lepton_jets(sel_objs, cuts, is_data, built_from=built_from)
+-
+-                evt_selection = selection.Selection(cuts["evt"], self.verbose)
++                sel_objs = self.select_lepton_jets(sel_objs, cuts, is_data, built_from=built_from, strict=strict)
++                if offline_probe:
++                    veto |= blinding.offline_region_a(sel_objs, cuts["evt"], channel, len(events))
++                    continue
++
++                evt_cuts = list(dict.fromkeys(cuts["evt"])) if strict else cuts["evt"]
++                evt_selection = selection.Selection(evt_cuts, self.verbose, strict)
+ 
+                 # attach event weights. With corrections, the object SFs come
+                 # from the objects the event cuts use (Corrections.sf_sources):
+@@ -390,6 +449,9 @@
+                     except (KeyError, AttributeError) as e:
+                         print(f"Warning: cannot fill counter {name}. Skipping.")
+ 
++        if offline_probe:
++            return veto
++
+         # lose lj_reco dimension to cutflows if only one reco was run
+         # fixme: disable cutflows due to sequential event cut implemention
+         if len(self.lj_reco_choices) == 1:
+@@ -400,14 +462,14 @@
+             "hists": {n: h.hist for n, h in hists.items()}, # output hist.Hists, not Histograms
+             "counters": counters,
+             "metadata": {
+-                "n_evts": events.metadata["entrystop"] - events.metadata["entrystart"],
++                "n_evts": len(events) if self.blind_2024 else events.metadata["entrystop"] - events.metadata["entrystart"],
+                 "scaled_sum_weights": ak.sum(evt_weights)/events.metadata["skim_factor"],
+                 # add sample metadata as set_accumulator to only keep unique values during accumulation
+                 "year": processor.set_accumulator([year]),
+                 "is_data": processor.set_accumulator([is_data]),
+                 "production": processor.set_accumulator([production]),
+                 "unweighted_hist": processor.set_accumulator([self.unweighted_hist]),
+-                "n_removed_golden_json": n_removed,
++                **({} if self.blind_2024 else {"n_removed_golden_json": n_removed}),
+             },
+         }
+ 
+@@ -761,13 +823,13 @@
+                 return True
+         return False
+ 
+-    def select_lepton_jets(self, objs, cuts, is_data, *, built_from=None):
++    def select_lepton_jets(self, objs, cuts, is_data, *, built_from=None, strict=False):
+         """Apply LJ cuts and select the pair, optionally recording collection sources.
+ 
+         This stage also accepts in-memory reconstructed jets, independently of
+         NanoEvents input, weights and event selection.
+         """
+-        sel_objs = selection.JaggedSelection(cuts["lj"], self.verbose).apply_obj_cuts(objs)
++        sel_objs = selection.JaggedSelection(cuts["lj"], self.verbose, strict).apply_obj_cuts(objs)
+         post_objects = self.postLj_objs if is_data else {**self.postLj_objs, **self.postLj_objs_MC}
+         for name, definition in post_objects.items():
+             if built_from is None:
+@@ -776,7 +838,7 @@
+                 recorder = selection.CollectionRecorder(sel_objs)
+                 sel_objs[name] = definition(recorder)
+                 built_from[name] = recorder.looked_up
+-        sel_objs = selection.JaggedSelection(cuts["postLj_obj"], self.verbose).apply_obj_cuts(sel_objs)
++        sel_objs = selection.JaggedSelection(cuts["postLj_obj"], self.verbose, strict).apply_obj_cuts(sel_objs)
+         if built_from is None:
+             return add_lj_candidates(sel_objs)
+ 
