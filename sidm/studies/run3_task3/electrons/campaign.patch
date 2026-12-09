@@ -1,0 +1,16 @@
+--- a/condor/run_sidm_chunk.py
++++ b/condor/run_sidm_chunk.py
+@@ -150,2 +150,13 @@
+     print("Sample metadata:", metadata, "from", source)
++    catalog = (source or "").partition(":")[0]
++    if catalog in ("signal_electron_id.yaml", "signal_membership.yaml"):
++        if looks_like_data or args.allow_data or str(metadata["year"]) != "2024":
++            sys.exit("The matched electron-ID study requires 2024 simulation.")
++        if catalog == "signal_electron_id.yaml":
++            from sidm.studies.run3_task3.electrons.run_electron_id_yields import run_worker
++        else:
++            from sidm.studies.run3_task3.electrons.membership_worker import run_worker
++        run_worker(args.sample, files, metadata, args.output)
++        return
++
+     fileset = {args.sample: {"files": files, "metadata": metadata}}

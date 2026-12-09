@@ -1,0 +1,19 @@
+{
+  "cuts": [
+    -0.9932934641838074,
+    -0.8825244009494781,
+    -0.9643551409244537
+  ],
+  "comparison": ">",
+  "category_edges_abs_etaSC": [
+    0.8,
+    1.479
+  ],
+  "pt_min_exclusive_GeV": 10,
+  "score": "Electron_mvaNoIso",
+  "fit_points": [
+    "0p2",
+    "2p0",
+    "19p0"
+  ]
+}
