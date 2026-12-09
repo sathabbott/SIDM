@@ -1,0 +1,74 @@
+--- a/condor/campaign.py
++++ b/condor/campaign.py
+@@ -169,11 +169,14 @@
+             raise ValueError(f"{path}: allow_data must be true or false")
+         self.allow_data = c["allow_data"]
+         self.trace_mode = c["trace_mode"]
+-        if self.trace_mode not in ("none", "pileup", "cutflow"):
+-            raise ValueError(f"{path}: trace_mode must be 'none', 'pileup', or 'cutflow'")
+-        if self.trace_mode != "none" and (self.allow_data or self.corrections != "pileup"
++        if self.trace_mode not in ("none", "pileup", "cutflow", "background"):
++            raise ValueError(f"{path}: trace_mode must be 'none', 'pileup', 'cutflow', or 'background'")
++        if self.trace_mode in ("pileup", "cutflow") and (self.allow_data or self.corrections != "pileup"
+                                           or self.hist_mode != "syst"):
+             raise ValueError(f"{path}: paired tracing needs simulation, pileup corrections and hist_mode syst")
++        if self.trace_mode == "background" and (self.allow_data or self.corrections != "none"
++                                                or self.hist_mode != "unweighted"):
++            raise ValueError(f"{path}: background tracing needs unweighted simulation without corrections")
+         self.logs_dir = os.path.join(CONDOR, _plain(c["logs_dir"] or f"logs_{self.name}", "logs_dir"))
+         self.filelists_dir = os.path.join(CONDOR, _plain(c["filelists_dir"] or f"filelists_{self.name}",
+                                                          "filelists_dir"))
+--- a/condor/run_job.sh
++++ b/condor/run_job.sh
+@@ -35,12 +35,13 @@
+ ALLOW_DATA=${11:-no}
+ # Optional positional arg 12: per-year electron ID or explicit Fall17V2 WPL.
+ ELECTRON_ID=${12:-default}
+-# Optional positional arg 13: matched simulation event diagnostics.
++# Optional positional arg 13: paired or background simulation diagnostics.
+ case "${13:-none}" in
+     none)    TRACE_FLAGS=() ;;
+     pileup)  TRACE_FLAGS=(--trace-pileup) ;;
+     cutflow) TRACE_FLAGS=(--trace-cutflow-events) ;;
+-    *) echo "unknown trace mode '${13}' (none, pileup or cutflow)"; exit 2 ;;
++    background) TRACE_FLAGS=(--trace-background) ;;
++    *) echo "unknown trace mode '${13}' (none, pileup, cutflow or background)"; exit 2 ;;
+ esac
+ case "${ALLOW_DATA}" in
+     allow-data) DATA_FLAGS=(--allow-data) ;;
+--- a/condor/run_sidm_chunk.py
++++ b/condor/run_sidm_chunk.py
+@@ -3,6 +3,7 @@
+ import argparse
+ import os
+ import sys
++import json
+ from pathlib import Path
+ 
+ from coffea import processor
+@@ -128,6 +129,8 @@
+                         help="trace paired 2024 simulation events and ABCD coordinates")
+     parser.add_argument("--trace-cutflow-events", action="store_true",
+                         help="trace event weights at each cumulative cut; implies --trace-pileup")
++    parser.add_argument("--trace-background", action="store_true",
++                        help="run the 2024 MiniAOD-made background study")
+     args = parser.parse_args()
+     trace_pileup = args.trace_pileup or args.trace_cutflow_events
+ 
+@@ -147,6 +150,16 @@
+                  "The analysis is blinded; pass --allow-data to process it on purpose.")
+     if trace_pileup and (looks_like_data or args.allow_data):
+         sys.exit("ERROR: Paired event tracing is restricted to 2024 simulation.")
++    if args.trace_background:
++        if (looks_like_data or args.allow_data or trace_pileup or len(files) != 1
++                or source != "background_prefilter_2024.yaml:MiniAOD"
++                or args.corrections != "none" or not args.unweighted_hist or args.syst_hists):
++            sys.exit("Background diagnostics require a single registered simulation file with unweighted output.")
++        from sidm.studies.run3_task3.background import check_background
++        thresholds = Path(check_background.__file__).resolve().parents[1] / "electrons" / "thresholds.json"
++        limits = json.loads(thresholds.read_text())["cuts"]
++        check_background.run_worker(args.sample, files, metadata, args.output, limits)
++        return
+     print("Sample metadata:", metadata, "from", source)
+     fileset = {args.sample: {"files": files, "metadata": metadata}}
+ 
