@@ -1,0 +1,18 @@
+# 2024 SIDM simulation. Keep pileup applied and evaluate each proxy SF separately.
+name: run3_task3_diagnostics_rebuilt
+chunk_dir: /store/user/$USER/sidm_condor/run3_task3_diagnostics/rebuilt/chunks
+merged_dir: /store/user/$USER/sidm_condor/run3_task3_diagnostics/rebuilt/merged
+channels: [SR_4mu, SR_2mu2e]
+hist_collections: [abcd_limits]
+corrections: [pileup]
+monitor_corrections: [muon_id, electron_reco, photon_pixel_veto]
+hist_mode: syst
+allow_data: false
+request_memory: 4GB
+job_lists:
+  - job_args: job_args_run3_task3_diagnostics_rebuilt.txt
+    samples_file: ../sidm/studies/run3_task3/paired/samples.txt
+    dataset: miniaod_ws20
+    location_cfg: signal_run3_matched_2024.yaml
+    files_per_job: 3
+    replace_xcache: true

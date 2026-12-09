@@ -1,0 +1,13 @@
+diff --git a/sidm/configs/run_periods.yaml b/sidm/configs/run_periods.yaml
+index cae3dcb..6c30b4c 100644
+--- a/sidm/configs/run_periods.yaml
++++ b/sidm/configs/run_periods.yaml
+@@ -7,7 +7,7 @@
+ 
+ '2024':
+   # CMS certification snapshot DC/Collisions24/2026-08-04 after the tracker review.
+-  # Add lumi in /pb once the certified coverage of the analysis triggers is known.
++  lumi: 109288.88952828577  # verified four-path OR, /pb
+   golden_json: "Cert_Collisions2024_378981_386951_Golden.json"
+ 
+ # Placeholders for extrapolating yields to a larger dataset, used by
