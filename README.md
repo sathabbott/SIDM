@@ -366,9 +366,9 @@ rebuilt = utilities.make_fileset(samples, "miniaod_ws20", location_cfg=catalog, 
 For Condor, use the section name as `dataset` and the same catalog as
 `location_cfg`. Both paths set the year to 2024 and identify the unfiltered
 Run 3 v2 signal production. The processor computes the generator-weight sum
-from the files it reads. The 2024 certified JSON is registered in
-`run_periods.yaml`. Absolute yields still need the certified luminosity for
-the chosen triggers and the 13.6 TeV model normalization.
+from the files it reads. The working 2024 dimuon-trigger exposure is 109.288890 fb⁻¹. The simulation
+comparison uses that exposure and quotes the outstanding luminosity and model
+normalization choices in the [2024 MiniAOD study](sidm/studies/run3_task3/README.md).
 [Available Summer24 corrections](sidm/studies/corrections/README.md#2024-signal-inputs)
 
 ### Electron ID for 2024
