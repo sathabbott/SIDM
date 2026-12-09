@@ -1,0 +1,15 @@
+name: run3_v2_grid_20261208_large
+chunk_dir: $SIDM_TASK3_EOS/run3_v2_grid_20261208_large/chunks
+merged_dir: $SIDM_TASK3_EOS/run3_v2_grid_20261208_large/merged
+channels: [SR_4mu, SR_2mu2e]
+hist_collections: [abcd_limits]
+corrections: [pileup]
+hist_mode: syst
+allow_data: false
+job_lists:
+  - job_args: job_args_run3_v2_grid_20261208_large_signal.txt
+    samples_file: ../sidm/studies/run3_task3/grid/campaign/samples_run3_v2_grid_20261208_large_signal.txt
+    dataset: exoNanoAOD_v2
+    location_cfg: signal_run3_v2_2024.yaml
+    replace_xcache: true
+    files_per_job: 24
